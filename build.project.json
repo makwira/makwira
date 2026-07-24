@@ -1,0 +1,7 @@
+{
+    "name": "Makwira",
+    "emitLegacyScripts": false,
+    "tree": {
+        "$path": "makwira"
+    }
+}

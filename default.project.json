@@ -1,0 +1,12 @@
+{
+    "name": "Makwira",
+    "emitLegacyScripts": false,
+    "tree": {
+        "$className": "DataModel",
+        "ReplicatedStorage": {
+            "Makwira": {
+                "$path": "makwira"
+            }
+        }
+    }
+}
