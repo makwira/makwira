@@ -1,2 +1,2 @@
 ## TODOs
-- implement Implicit (implements now only Explicit)
+- [ ] implement Implicit values (implements now only Explicit)
