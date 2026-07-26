@@ -33,8 +33,8 @@ cd <your project>
 git submodule add https://github.com/makwira/makwira.git
 ```
 
-2. Map makwira to `ReplicatedStorage`, packages index store `Index` to `ReplicatedStorage`.
-    - To sync makwira packages to your Rojo package, enable syncback and map server packages store `Packages` to `ServerScriptService` and client-or-any packages store `Packages` to `ReplicatedStorage` in `default.project.json` (or your `project.json`)
+2. Map makwira to `ReplicatedStorage`.
+    - To sync makwira packages to your Rojo package, enable syncback and packages index store `Index` to `ReplicatedStorage`, map server packages store `Packages` to `ServerScriptService` and client-or-any packages store `Packages` to `ReplicatedStorage` in `default.project.json` (or your `project.json`)
 
 ```json
 {
