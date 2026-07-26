@@ -16,6 +16,7 @@ local Fetch = require(Utils.Fetch)
 -- types
 local TypesFolder = MakwiraFolder.Types
 local MapTypes = require(TypesFolder.Map)
+local VersionTypes = require(TypesFolder.Version)
 
 export type DependencyGraph = { [string]: { Version: string, Source: string | Instance } }
 
@@ -42,6 +43,33 @@ function Resolver.ResolvePackage(Package: string | Instance, Version: string?): 
 
 		if InstallSource == "github" then
 			PackageIndex = `https://raw.githubusercontent.com/{PackageID}/main/`
+
+			local Success, RawVersions = pcall(function()
+				return Fetch.Request({
+					Url = `{PackageIndex}{Constants.Names.Versions}`,
+					Method = "GET",
+				})
+			end)
+			assert(Success, `Unable to fetch versions: {RawVersions}`)
+			local Versions : VersionTypes.Versions = HTTPService:JSONDecode(RawVersions.Body) :: VersionTypes.Versions
+			
+			local FoundVersion : VersionTypes.Version
+			for _, Version : VersionTypes.Version in Versions do
+				if SemVer.GivenSemversIsCompatible(Version.version, SelectedVersion) and (FoundVersion == nil or (FoundVersion ~= nil and SemVer.CompareGivenSemvers(Version.version, (FoundVersion :: VersionTypes.Version).version) == ">")) then
+					FoundVersion = Version
+				end
+			end
+			assert(FoundVersion ~= nil, `No compatible versions of {PackageID} for version {SelectedVersion}.`)
+
+			if FoundVersion.location == nil then
+				PackageIndex = `https://raw.githubusercontent.com/{PackageID}/v{FoundVersion.version}/`
+			elseif FoundVersion.location ~= nil and typeof(FoundVersion.location) == "table" and next(FoundVersion.location) ~= nil then
+				if FoundVersion.location.url ~= nil then
+					PackageIndex = if FoundVersion.location.url:sub(-1) == "/" then FoundVersion.location.url else FoundVersion.location.url .. "/"
+				elseif FoundVersion.location.branchortag ~= nil then
+					PackageIndex = `https://raw.githubusercontent.com/{PackageID}/{FoundVersion.location.branchortag}/`
+				end
+			end
 		elseif InstallSource == "roblox" then
 			local SourceModel = InsertService:LoadAsset(tonumber(PackageID) :: number)
 			PackageIndex = SourceModel
@@ -52,24 +80,23 @@ function Resolver.ResolvePackage(Package: string | Instance, Version: string?): 
 
 	local Map: MapTypes.Index
 	if typeof(PackageIndex) == "Instance" then
-		local MapFile = (PackageIndex :: Instance):FindFirstChild(Constants.Names.Map.WithExt) 
-			or (PackageIndex :: Instance):FindFirstChild(Constants.Names.Map.WithoutExt)
+		local MapFile = (PackageIndex :: Instance):FindFirstChild(Constants.Names.Map)
 
-		assert(MapFile ~= nil, `Cannot find "makwira.project.json" or "makwira.project" map.`)
+		assert(MapFile ~= nil, `Cannot find {Constants.Names.Map} map.`)
 
 		Map = require(MapFile) :: MapTypes.Index
 	elseif typeof(PackageIndex) == "string" then
 		local Success, RawMap = pcall(function()
-			return Fetch({
-				Url = `{PackageIndex}{Constants.Names.Map.WithExt}`,
+			return Fetch.Request({
+				Url = `{PackageIndex}{Constants.Names.Map}`,
 				Method = "GET",
 			})
 		end)
 		assert(Success, `Unable to fetch map: {RawMap}`)
 
-		Map = HTTPService:JSONDecode(RawMap) :: MapTypes.Index
+		Map = HTTPService:JSONDecode(RawMap.Body) :: MapTypes.Index
 	end
-
+	
 	assert(Map ~= nil, `Invalid map.`)
 	assert(Map["$makwira"] == true, `Invalid map. This map is not a Makwira project.`)
 

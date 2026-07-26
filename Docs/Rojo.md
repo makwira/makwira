@@ -11,4 +11,5 @@
 |Field(s)|Makwira|Rojo|
 |--|--|--|
 |`$className`, `$properties`|✔|✔|
+|`$ref`|✔|✖|
 |`$path`, `$ignoreUnknownInstances`|✖|✔|

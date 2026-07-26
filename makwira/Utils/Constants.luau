@@ -2,13 +2,18 @@
 
 return {
     Versions = {
-        Latest = "0.1.0-dev.1",
+        Latest = "0.1.0-dev.2",
     },
     Names = {
-        PackagesFolder = "Packages",
-        Map = {
-            WithExt = "makwira.project.json",
-            WithoutExt = "makwira.project",
+        Packages = {
+            Folder = "Packages",
+            Index = "Index",
         },
+        Map = "makwira.project.json",
+        Versions = "makwira.versions.json",
+    },
+    Attributes = {
+        Version = "PackageVersion",
+        Dependencies = "PacakgeDependencies",
     },
 }

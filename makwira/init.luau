@@ -19,6 +19,7 @@ local Resolver = require(Utils.Resolver)
 -- types
 local TypesFolder = MakwiraFolder.Types
 local MapTypes = require(TypesFolder.Map)
+local Values = require(TypesFolder.Values)
 
 -- only for studio
 assert(
@@ -28,27 +29,27 @@ assert(
 
 -- packages setup
 local Packages = {
-	Server = game.ServerScriptService:FindFirstChild(Constants.Names.PackagesFolder) :: Folder?,
-	ClientOrAny = game.ReplicatedStorage:FindFirstChild(Constants.Names.PackagesFolder) :: Folder?,
-	Store = game:FindFirstChild(Constants.Names.PackagesFolder) :: Folder?,
+	Server = game.ServerScriptService:FindFirstChild(Constants.Names.Packages.Folder) :: Folder?,
+	ClientOrAny = game.ReplicatedStorage:FindFirstChild(Constants.Names.Packages.Folder) :: Folder?,
+	Store = game.ReplicatedStorage:FindFirstChild(Constants.Names.Packages.Index) :: Folder?,
 }
 
 if Packages.Server == nil then
 	local _f = Instance.new("Folder")
-	_f.Name = Constants.Names.PackagesFolder
+	_f.Name = Constants.Names.Packages.Folder
 	_f.Parent = game.ServerScriptService
 	Packages.Server = _f
 end
 if Packages.ClientOrAny == nil then
 	local _f = Instance.new("Folder")
-	_f.Name = Constants.Names.PackagesFolder
+	_f.Name = Constants.Names.Packages.Folder
 	_f.Parent = game.ReplicatedStorage
 	Packages.ClientOrAny = _f
 end
 if Packages.Store == nil then
 	local _f = Instance.new("Folder")
-	_f.Name = Constants.Names.PackagesFolder
-	_f.Parent = game
+	_f.Name = Constants.Names.Packages.Index
+	_f.Parent = game.ReplicatedStorage
 	Packages.Store = _f
 end
 
@@ -63,11 +64,20 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 
 	local Map: MapTypes.Index, PackageIndex: string | Instance = Resolver.ResolvePackage(Package, Version)
 
-	assert(Packages.Store:FindFirstChild(Map.name) == nil, `This package is already installed.`)
+	print(`Fetched: {Map.name}@{Map["$version"]}`)
 
-	local TargetFolder: Folder = if Map["$env"] == "server" then Packages.Server else Packages.ClientOrAny
+	assert((Packages.Store :: Folder):FindFirstChild(Map.name) == nil, `This package is already installed.`)
+
+	local TargetFolder: Folder = (if Map["$env"] == "server" then Packages.Server else Packages.ClientOrAny) :: Folder
 
 	assert(TargetFolder:FindFirstChild(Map.name) == nil, `This package is already installed.`)
+
+	local PackageProxyEntity: ModuleScript = Instance.new("ModuleScript")
+	PackageProxyEntity.Name = Map.name
+
+	local PackageEntity: Folder = Instance.new("Folder")
+	PackageEntity.Name = Map.name
+	PackageEntity:SetAttribute(Constants.Attributes.Version, Map["$version"])
 
 	if
 		Map["$dependencies"] ~= nil
@@ -77,21 +87,58 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 		print(`Installing dependencies...`)
 
 		local Dependencies = Resolver.ResolveGraph(Package, Version)
+		local DependenciesList : {string} = {}
 
 		for DependencyName, Dependency in Dependencies do
 			if DependencyName ~= Map.name then
-				Makwira.Install(Dependency.Source, Dependency.Version)
+				if (Packages.Store :: Folder):FindFirstChild(DependencyName) == nil then
+					Makwira.Install(Dependency.Source, Dependency.Version)
+					table.insert(DependenciesList, DependencyName)
+				end
 			end
+		end
+
+		if #DependenciesList > 0 then
+			PackageEntity:SetAttribute(Constants.Attributes.Dependencies, HTTPService:JSONEncode(DependenciesList))
 		end
 	end
 
 	print(`Packing {Map.name}...`)
 
-	local PackageProxyEntity: ModuleScript = Instance.new("ModuleScript", Packages.Store)
-	PackageProxyEntity.Name = Map.name
+	local EntryEntity: Instance
 
-	local PackageEntity: Folder = Instance.new("Folder", TargetFolder)
-	PackageEntity.Name = Map.name
+	local function LinkPropertiesToInstance(Properties: {[string]:Values.Any}, TargetInstance: Instance)
+		for PropertyName: string, PropertyValue: Values.Any in Properties do
+			local ValType: string, Val: any = Converter.AsNative(PropertyValue)
+			if ValType == "Pointer" then
+				Val = (Val :: ((Instance) -> Instance))(PackageEntity)
+			end
+
+			local Success, Err = pcall(function()
+				if PropertyName == "Attributes" then
+					for AttributeName: string, AttributeValue: Values.Any in Val do
+						local ValType: string, Val: any = Converter.AsNative(AttributeValue)
+						if ValType == "Pointer" then
+							Val = (Val :: ((Instance) -> Instance))(PackageEntity)
+						end
+
+						TargetInstance:SetAttribute(AttributeName, Val)
+					end
+				elseif PropertyName == "Tags" then
+					for _, Tag: string in Val do
+						TargetInstance:AddTag(Tag)
+					end
+				else
+					TargetInstance[PropertyName] = Val
+				end
+			end)
+
+			if not Success then
+				warn(`WARNING! Unable to set {PropertyName} for {TargetInstance.Name}: {Err}`)
+				continue
+			end
+		end
+	end
 
 	local function Proxy(
 		Name: string,
@@ -102,7 +149,7 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 		local CurrentParent = Parent or PackageEntity
 		local CurrentIndex = Index or PackageIndex
 
-		assert(Target["$className"] ~= nil, `"$className" field is required for all instances.`)
+		assert(Target["$className"] ~= nil, `"$className" field is required for all instances, but this field doesn't exist in {Name}.`)
 
 		local ProxyEntity = Instance.new(
 			if (
@@ -126,30 +173,7 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 			and typeof(Target["$properties"]) == "table"
 			and next(Target["$properties"]) ~= nil
 		then
-			for PropertyName: string, PropertyValue: any | MapTypes.PropertyDescriptor in Target["$properties"] do
-				local Val: any = if not Converter.ValueIsNative(PropertyValue)
-					then Converter.DescriptorToNativeValue(PropertyValue)
-					else PropertyValue
-
-				local Success, Err = pcall(function()
-					if PropertyName == "Attributes" then
-						for AttributeName: string, AttributeValue: any | MapTypes.PropertyDescriptor in Val do
-							local Val: any = if not Converter.ValueIsNative(AttributeValue)
-								then Converter.DescriptorToNativeValue(AttributeValue)
-								else AttributeValue
-
-							ProxyEntity:SetAttribute(AttributeName, Val)
-						end
-					else
-						ProxyEntity[PropertyName] = Val
-					end
-				end)
-
-				if not Success then
-					warn(`WARNING! Unable to set {PropertyName} for {Name}: {Err}`)
-					continue
-				end
-			end
+			LinkPropertiesToInstance(Target["$properties"], ProxyEntity)
 		end
 
 		if ProxyEntity:IsA("LuaSourceContainer") then
@@ -158,18 +182,18 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 					then (if ProxyEntity.RunContext == Enum.RunContext.Client then "LocalScript" else "Script")
 					else ProxyEntity.ClassName
 			)
-			local ScriptExt = if ScriptClass == "LocalScript"
+			local ScriptExt : ".client" | ".server" | "" = if ScriptClass == "LocalScript"
 				then ".client"
 				elseif ScriptClass == "Script" then ".server"
 				else ""
 
 			if typeof(CurrentIndex) == "Instance" then
-				local Entity: LuaSourceContainer = CurrentIndex:FindFirstChild(ProxyEntity.Name) :: LuaSourceContainer
-				assert(Entity ~= nil, `Unable to get {ProxyEntity.Name} in {CurrentIndex:GetFullName()}`);
-				(ProxyEntity :: LuaSourceContainer).Source = Entity.Source
+				local Entity: LuaSourceContainer = (CurrentIndex :: Instance):FindFirstChild(ProxyEntity.Name) :: LuaSourceContainer
+				assert(Entity ~= nil, `Unable to get {ProxyEntity.Name} in {(CurrentIndex :: Instance):GetFullName()}`);
+				(ProxyEntity :: LuaSourceContainer & { Source : string }).Source = (Entity :: LuaSourceContainer & { Source : string }).Source
 			elseif typeof(CurrentIndex) == "string" then
 				local Success, Entity = pcall(function()
-					return Fetch({
+					return Fetch.Request({
 						Url = `{CurrentIndex}{ProxyEntity.Name}{ScriptExt}.luau`,
 						Method = "GET",
 					})
@@ -179,16 +203,21 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 						`WARNING! Failed to fetch entity {ProxyEntity.Name}: {Entity}. Trying to fetch "init{ScriptExt}.luau"`
 					)
 					Success, Entity = pcall(function()
-						return Fetch({
+						return Fetch.Request({
 							Url = `{CurrentIndex}{ProxyEntity.Name}/init{ScriptExt}.luau`,
 							Method = "GET",
 						})
 					end)
 					assert(Success, `Failed to fetch entity {ProxyEntity.Name} as "init{ScriptExt}.luau": {Entity}`)
+					CurrentIndex = `{CurrentIndex}{ProxyEntity.Name}/`
 				end
 
-				(ProxyEntity :: LuaSourceContainer).Source = Entity
+				(ProxyEntity :: LuaSourceContainer & { Source : string }).Source = Entity.Body :: string
 			end
+		end
+
+		if (Target["$entry"] == true) then
+			EntryEntity = ProxyEntity :: LuaSourceContainer
 		end
 
 		for FieldName: string, FieldValue: MapTypes.InstanceDescriptor in Target do
@@ -201,7 +230,8 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 
 				local NewIndex = CurrentIndex
 				if typeof(NewIndex) == "Instance" then
-					NewIndex = CurrentIndex[FieldName]
+					NewIndex = (CurrentIndex :: Instance):FindFirstChild(FieldName)
+					assert(NewIndex ~= nil, `Invalid new index.`)
 				elseif typeof(NewIndex) == "string" then
 					NewIndex = NewIndex .. `{FieldName}/`
 				end
@@ -210,13 +240,98 @@ function Makwira.Install(Package: string | Instance, Version: string?)
 			end
 		end
 	end
+	
+	local Success, Err = pcall(function()
+		Proxy("init", Map.tree)
+		assert(EntryEntity ~= nil, `This package doesn't include entry point.`)
+	end)
 
-	Proxy(Map.name, Map.tree)
+	if not Success then
+		PackageEntity:Destroy()
+		PackageProxyEntity:Destroy()
+		error(`Unable to pack package: {Err}`)
+	end
+
+	PackageEntity.Parent = TargetFolder
+	PackageProxyEntity.Parent = Packages.Store
+
+	local function GetSafePath(Inst: Instance): string
+		local Path = {}
+		local Current: Instance? = Inst
+		while Current and Current ~= game do
+			table.insert(Path, 1, `["{Current.Name}"]`)
+			Current = Current.Parent
+		end
+		return "game" .. table.concat(Path, "")
+	end
 
 	PackageProxyEntity.Source =
-		`-- this is alias for import {Map.name}\r\n-- just require this\r\nreturn require(game.{PackageEntity:GetFullName()}["init.luau"])`
+		`-- this is alias for import {Map.name}\r\n-- just require this\r\nreturn require({GetSafePath(EntryEntity)})`
 
 	print(`Successfully installed {Map.name}@{Map["$version"]}!`)
+end
+
+function Makwira.Uninstall(Package: string)
+	assert(
+		typeof(Package) == "string",
+		"Can uninstall only package with `string` Package argument."
+	)
+
+	print(`Collecting uninstall targets for {Package}...`)
+
+	local PackageProxyEntity : ModuleScript = Packages.Store:FindFirstChild(Package) :: ModuleScript
+	assert(PackageProxyEntity ~= nil, "Can uninstall only installed pacakge.")
+
+	local PackageEntity : Folder = (Packages.ClientOrAny:FindFirstChild(Package) or Packages.Server:FindFirstChild(Package)) :: Folder
+	assert(PackageEntity ~= nil, "Can uninstall only installed pacakge.")
+	
+	if (PackageEntity:GetAttribute(Constants.Attributes.Dependencies) ~= nil) then
+		print(`Collecting dependencies to uninstall for {Package}...`)
+
+		local DependenciesToUninstall : {string} = HTTPService:JSONDecode(PackageEntity:GetAttribute(Constants.Attributes.Dependencies))
+
+		local function IDontKnowHowToNameThisFunction(PackagesStore : Folder)
+			for _, StorePackage : Folder in PackagesStore:GetChildren() do
+				if StorePackage:IsA("Folder") and StorePackage.Name ~= Package then
+					if (StorePackage:GetAttribute(Constants.Attributes.Dependencies) ~= nil) then
+						local Dependencies : {string} = HTTPService:JSONDecode(StorePackage:GetAttribute(Constants.Attributes.Dependencies))
+
+						for _, Dependency : string in Dependencies do
+							if table.find(DependenciesToUninstall, Dependency) ~= nil then
+								table.remove(DependenciesToUninstall, table.find(DependenciesToUninstall, Dependency))
+							end
+						end
+					end
+				end
+			end
+		end
+
+		IDontKnowHowToNameThisFunction(Packages.ClientOrAny)
+		IDontKnowHowToNameThisFunction(Packages.Server)
+
+		if #DependenciesToUninstall > 0 then
+			print(`Removing {#DependenciesToUninstall} dependenc{if #DependenciesToUninstall == 1 then "y" else "ies"}...`)
+			
+			PackageEntity:SetAttribute(Constants.Attributes.Dependencies, nil)
+			
+			local TargetsToUninstall = table.clone(DependenciesToUninstall)
+			for _, DependencyToUninstall in TargetsToUninstall do
+				local Success, Err = pcall(function ()
+					Makwira.Uninstall(DependencyToUninstall)
+				end)
+				if not Success then
+					warn(`WARNING!! Unable to uninstall dependency {DependencyToUninstall}: {Err}.`)
+					continue
+				end
+			end
+		end
+	end
+
+	print(`Uninstalling {Package}...`)
+	PackageEntity:Destroy()
+	PackageProxyEntity:Destroy()
+
+	print(`Successfully uninstalled {Package}!`)
 end
 
 return Makwira

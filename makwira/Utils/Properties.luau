@@ -4,21 +4,25 @@ local HTTPService = game:GetService("HttpService")
 local Fetch = require(script.Parent.Fetch)
 
 local Properties = {}
-function Properties.GetProperties(ClassName: string): {string}
+function Properties.GetAPIDump(): table
     local ApiData = {}
     if _G.PropertiesCache == nil then
         local Url = "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"
         
         local Success, Response = pcall(function()
-            return Fetch({ Url = Url, Method = "GET" })
+            return Fetch.Request({ Url = Url, Method = "GET" })
         end)
         
         if not Success then return {} end
         
-        ApiData = HTTPService:JSONDecode(Response)
+        ApiData = HTTPService:JSONDecode(Response.Body)
     else
         ApiData = _G.PropertiesCache
     end
+    return ApiData
+end
+function Properties.GetProperty(ClassName: string): {string}
+    local ApiData = Properties.GetAPIDump()
     local Properties = {}
 
     for _, ClassData in ApiData.Classes do

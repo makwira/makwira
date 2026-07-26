@@ -1,5 +1,27 @@
+## Project
+Every package must have (except local and Roblox packages) [`makwira.versions.json`](#project-versions-structure) and ~~(except local packages)~~ [`makwira.project.json`](#project-structure).
+
+## Project versions structure
+
+Makwira project versions need to get latest and compatible package version.
+
+It is just array of [versions](#version-structure).
+
+### Version structure
+
+```json
+{
+    "version": <semver version string>,
+    "location": <location>
+}
+```
+
+| Field | Required? | Description | Type |
+|--|--|--|--|
+|`version`|**Yes**|SemVer version|string|
+|`location`|No|Location of this package version|`{ "url": <index url> }` \| `{ "branchortag": <name> }`. Default is branch or tag `v<version>`|
+
 ## Project structure
-Every package ~~(except local packages)~~ must have `makwira.project.json`.
 
 Makwira project structure copies [Rojo project structure](https://rojo.space/docs/v7/project-format/), but with custom extensions.
 
@@ -45,6 +67,7 @@ Makwira instances descriptors structure copies [Rojo instance description struct
 |--|--|--|--|
 |`$className`|**Yes**|Instance class name. Required for all instances, including services (now)|string|
 |`$properties`|No|Instance properties. Contains `key: value` pairs, where `value` can be native (primitive) or explicit (property descriptor). [Property descriptor description](#properties-descriptors)|table|
+|`$entry`|No|Is this package a entry point (index script)?|boolean|
 |others|No|Mean instances.|[Instances descriptors](#instances-descriptors)|
 
 #### [Compatible with Rojo](/Docs/Rojo.md#instances-descriptor)
@@ -57,7 +80,7 @@ Properties descriptors contain non-native values.
 Follows [Rojo properties](https://rojo.space/docs/v7/properties/#property-type-support).
 
 Supported values types:
-- Implemented
+- Rojo-compatible
     - `BrickColor`, `Color3`, `Color3uint8`, `Axes`,
     `BinaryString`, `Face`, `Font`, `NumberRange`,
     `PhysicalProperties`, `Ray`, `Rect`, `UDim`,

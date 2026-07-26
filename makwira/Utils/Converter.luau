@@ -1,14 +1,14 @@
 --!strict
 
-local MapTypes = require(script.Parent.Parent.Types.Map)
+-- requirements
+local MakwiraFolder = game.ReplicatedStorage.Makwira
+
+-- types
+local TypesFolder = MakwiraFolder.Types
+local MapTypes = require(TypesFolder.Map)
+local Values = require(TypesFolder.Values)
 
 local Converter = {}
-
-local BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-local B64_LOOKUP: { [number]: number } = {}
-for i = 1, #BASE64_CHARS do
-    B64_LOOKUP[string.byte(BASE64_CHARS, i)] = i - 1
-end
 
 local BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local B64_LOOKUP: { [number]: number } = {}
@@ -71,12 +71,21 @@ function Converter.Base64ToBuffer(Base64String: string): buffer
 end
 
 Converter.SupportedValueDescriptors = {
-    -- implemeneted
+    -- rojo-like
+    -- implemeneted by rojo and makwira
     "BrickColor", "Color3", "Color3uint8", "Axes",
-    "BinaryString", "Face", "Font", "NumberRange",
+    "BinaryString", "Faces", "Font", "NumberRange",
     "PhysicalProperties", "Ray", "Rect", "UDim",
-    "UDim2", "Vector2", "Vector3", "Vector3int16",
-    "Enum", "CFrame",
+    "UDim2", "Vector2", "Vector2int16","Vector3",
+    "Vector3int16", "Enum", "CFrame", "ColorSequence",
+    "NumberSequence",
+    -- implemented by makwira
+    --"Instance",
+    "Pointer",
+    -- not implemented by rojo and by makwira
+    --"Ref", "Region3", "Region3int16", "SharedString",
+
+
     -- native or native-like
     "Attributes", "Bool", "Content", "Float32",
     "Float64", "Int32", "Int64", "Tags",
@@ -91,74 +100,131 @@ function Converter.ValueIsNative(Input : any): boolean
     return true
 end
 
-function Converter.DescriptorToNativeValue(Descriptor : MapTypes.PropertyDescriptor): any
+-- type, value
+function Converter.DescriptorToNativeValue(Descriptor : MapTypes.PropertyDescriptor): ("Native" | string, Values.Native | Values.NonNative)
     assert(not Converter.ValueIsNative(Descriptor), "accepts only property descriptor")
 
-    local ValType : string = next(Descriptor)
-    local Val : any = Descriptor[ValType]
+    local ValType : string = next(Descriptor :: MapTypes.PropertyDescriptor)
+    local Val : Values.TNonNative = Descriptor[ValType]
 
     -- following https://rojo.space/docs/v7/properties/
 
-    if ValType == "BrickColor" then return BrickColor.new(Val)
-    elseif ValType == "Color3" then return Color3.new(Val[1], Val[2], Val[3])
-    elseif ValType == "Color3uint8" then return Color3.fromRGB(Val[1], Val[2], Val[3])
+    if ValType == "BrickColor" then return ValType, BrickColor.new(Val :: Values.TBrickColor)
+    elseif ValType == "Color3" then return ValType, Color3.new(Val[1], Val[2], Val[3])
+    elseif ValType == "Color3uint8" then return ValType, Color3.fromRGB(Val[1], Val[2], Val[3])
     elseif ValType == "Axes" then
         local AxisEnums = {}
         for _, AxisName in Val do
             table.insert(AxisEnums, Enum.Axis[AxisName])
         end
-        return Axes.new(table.unpack(AxisEnums))
+        return ValType, Axes.new(table.unpack(AxisEnums))
     elseif ValType == "BinaryString" then
-        return buffer.tostring(Converter.Base64ToBuffer(Val))
-    elseif ValType == "Face" then
+        return ValType, buffer.tostring(Converter.Base64ToBuffer(Val))
+    elseif ValType == "Faces" then
         local Normals : {Enum.NormalId} = {}
         for _, Normal : string in Val do
             table.insert(Normals, Enum.NormalId[Normal])
         end
-        return Faces.new(table.unpack(Normals))
+        return ValType, Faces.new(table.unpack(Normals))
     elseif ValType == "Font" then 
-        return Font.new(Val.family, Enum.FontWeight[Val.weight or "Regular"], Enum.FontStyle[Val.style or "Normal"])
-    elseif ValType == "NumberRange" then return NumberRange.new(Val[1], Val[2])
+        return ValType, Font.new(Val.family, Enum.FontWeight[Val.weight or "Regular"], Enum.FontStyle[Val.style or "Normal"])
+    elseif ValType == "NumberRange" then return ValType, NumberRange.new(Val[1], Val[2])
     elseif ValType == "PhysicalProperties" then 
-        return PhysicalProperties.new(if typeof(Val) == "string" then Enum.Material[Val] else Val)
+        if typeof(Val) == "string" then
+            return ValType, PhysicalProperties.new(Enum.Material[Val])
+        elseif typeof(Val) == "table" then
+            return ValType, PhysicalProperties.new(Val[1], Val[2], Val[3], Val[4], Val[5])
+        end
+        return ValType, PhysicalProperties.new(Val)
     elseif ValType == "Ray" then 
-        return Ray.new(
+        return ValType, Ray.new(
             Vector3.new(Val.origin[1], Val.origin[2], Val.origin[3]), 
             Vector3.new(Val.direction[1], Val.direction[2], Val.direction[3])
         )
     elseif ValType == "Rect" then 
-        return Rect.new(Vector2.new(Val[1][1], Val[1][2]), Vector2.new(Val[2][1], Val[2][2]))
-    elseif ValType == "UDim" then return UDim.new(Val[1], Val[2])
-    elseif ValType == "UDim2" then return UDim2.new(Val[1][1], Val[1][2], Val[2][1], Val[2][2])
-    elseif ValType == "Vector2" or ValType == "Vector2int16" then return Vector2.new(Val[1], Val[2])
-    elseif ValType == "Vector3" or ValType == "Vector3int16" then return Vector3.new(Val[1], Val[2], Val[3])
+        return ValType, Rect.new(Vector2.new(Val[1][1], Val[1][2]), Vector2.new(Val[2][1], Val[2][2]))
+    elseif ValType == "UDim" then return ValType, UDim.new(Val[1], Val[2])
+    elseif ValType == "UDim2" then return ValType, UDim2.new(Val[1][1], Val[1][2], Val[2][1], Val[2][2])
+    elseif ValType == "Vector2" or ValType == "Vector2int16" then return ValType, Vector2.new(Val[1], Val[2])
+    elseif ValType == "Vector3" or ValType == "Vector3int16" then return ValType, Vector3.new(Val[1], Val[2], Val[3])
     elseif ValType == "Enum" then
-        if typeof(Val) == "number" then return Val end
+        if typeof(Val) == "number" then return ValType, Val end
         local EnumType, EnumItem = string.match(Val, "([^%.]+)%.([^%.]+)")
         if EnumType and EnumItem and Enum[EnumType] then
-            return Enum[EnumType][EnumItem]
+            return ValType, Enum[EnumType][EnumItem]
         end
-        return Val
+        return ValType, Val
     elseif ValType == "CFrame" then
         if typeof(Val[1]) == "number" then
-            return CFrame.new(table.unpack(Val))
+            return ValType, CFrame.new(table.unpack(Val :: {number}))
         end
 
         local Pos = Val.position or {0, 0, 0}
         local Orient = Val.orientation or {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
 
-        return CFrame.new(
+        return ValType, CFrame.new(
             Pos[1], Pos[2], Pos[3],
             Orient[1][1], Orient[1][2], Orient[1][3],
             Orient[2][1], Orient[2][2], Orient[2][3],
             Orient[3][1], Orient[3][2], Orient[3][3]
         )
+    elseif ValType == "ColorSequence" then
+        local KeyPointsArchive : {ColorSequenceKeypoint} = {}
+
+        for _, KeyPoint : Values.TColorSequenceKeypoint in Val.keypoints do
+            local _, Color = Converter.DescriptorToNativeValue({Color3=KeyPoint.color})
+            table.insert(KeyPointsArchive, ColorSequenceKeypoint.new(KeyPoint.time, Color))
+        end
+
+        return ValType, ColorSequence.new(KeyPointsArchive)
+    elseif ValType == "NumberSequence" then
+        local KeyPointsArchive : {NumberSequenceKeypoint} = {}
+
+        for _, KeyPoint : Values.TNumberSequenceKeypoint in Val.keypoints do
+            table.insert(KeyPointsArchive, NumberSequenceKeypoint.new(KeyPoint.time, KeyPoint.value, KeyPoint.envelope or 0))
+        end
+
+        return ValType, NumberSequence.new(KeyPointsArchive)
+    elseif ValType == "Pointer" then
+        local PathParts : {string} = {}
+        
+        local function RecursiveParsePath(PathParent: string, PathChild: Values.TPathChild)
+            table.insert(PathParts, PathParent)
+
+            if typeof(PathChild) == "table" then
+                local k, v = next(PathChild)
+                if k then RecursiveParsePath(k, v) end
+            elseif typeof(PathChild) == "string" then
+                table.insert(PathParts, PathChild)
+            end
+        end
+
+        local startKey, startVal = next(Val)
+        if startKey then
+            RecursiveParsePath(startKey, startVal)
+        end
+
+        return ValType, function(RootInstance: Instance): Instance?
+            local Current: Instance? = RootInstance
+            for _, PartName in PathParts do
+                if not Current then break end
+                Current = Current:FindFirstChild(PartName)
+            end 
+            return Current
+        end
     elseif table.find(Converter.SupportedValueDescriptors, ValType) ~= nil then 
-        return Val
+        return ValType, Val
     else
         warn(`WARNING! not implemented {ValType}. fallback`)
-        return Val
+        return ValType, Val
     end
+end
+
+-- Returns value (if native) or converts to native (if descriptor)
+-- You may ignore first argument (type)
+function Converter.AsNative(Input : any): ("Native" | string, Values.Native | Values.NonNative)
+    if not Converter.ValueIsNative(Input) then return Converter.DescriptorToNativeValue(Input)
+    else return "Native", Input end
 end
 
 return Converter

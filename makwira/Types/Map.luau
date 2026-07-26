@@ -3,8 +3,6 @@
 -- map just copies rojo's `.project.json`
 export type Env = "any" | "client" | "server"
 export type PropertyDescriptor = {
-    Bool: boolean,
-} | {
     [string]: any,
 }
 export type InstanceDescriptor = {
@@ -14,8 +12,10 @@ export type InstanceDescriptor = {
             [string]: any,
         },
     }?,
-
+    
     -- makwira extenstions
+    ["$entry"]: boolean?,
+    --["$postinstall"]: boolean?,
 
     -- mean instances
     [string]: InstanceDescriptor,

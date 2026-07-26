@@ -6,6 +6,18 @@
         "ReplicatedStorage": {
             "Makwira": {
                 "$path": "makwira"
+            },
+            "Packages": {
+                "$path": "Test/PackagesClientOrAny"
+            },
+            "Index": {
+                "$className": "Folder",
+                "$path": "Test/Packages"
+            }
+        },
+        "ServerScriptService": {
+            "Packages": {
+                "$path": "Test/PackagesServer"
             }
         }
     }

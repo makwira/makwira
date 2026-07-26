@@ -12,7 +12,7 @@ function Fetch.ErrorIfNotAllowedHttpRequests()
 end
 
 function Fetch.Request(Input : {Url:string,Method:string?,Headers:{[string]:any}?,Body:string?,Compress:Enum.HttpCompression?,Timeout:number?}): {Success:boolean,StatusCode:number,StatusMessage:string,Headers:{[string]:string},Body:any}
-    local Success, Result: string | {Success:boolean,StatusCode:number,StatusMessage:string,Headers:{[string]:string},Body:any} = pcall(function() return HTTPService:RequestAsync(Input) end)
+    local Success, Result: {Success:boolean,StatusCode:number,StatusMessage:string,Headers:{[string]:string},Body:any} = pcall(function() return HTTPService:RequestAsync(Input) end)
 
     if not Success then
         error(Result)
