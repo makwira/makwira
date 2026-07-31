@@ -12,6 +12,8 @@ function Fetch.ErrorIfNotAllowedHttpRequests()
 end
 
 function Fetch.Request(Input : {Url:string,Method:string?,Headers:{[string]:any}?,Body:string?,Compress:Enum.HttpCompression?,Timeout:number?}): {Success:boolean,StatusCode:number,StatusMessage:string,Headers:{[string]:string},Body:any}
+    Fetch.ErrorIfNotAllowedHttpRequests()
+    
     local Success, Result: {Success:boolean,StatusCode:number,StatusMessage:string,Headers:{[string]:string},Body:any} = pcall(function() return HTTPService:RequestAsync(Input) end)
 
     if not Success then

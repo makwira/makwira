@@ -1,6 +1,6 @@
 # makwira
 
-[![latest version](https://img.shields.io/badge/latest%20version-v0.1.0--dev.2-green)](/CHANGELOG.md#v010-dev2)
+[![latest version](https://img.shields.io/badge/latest%20version-v0.1.0--dev.3-green)](/CHANGELOG.md#v010-dev3)
 
 [![install](https://img.shields.io/badge/install-red?logo=roblox)](#how-to-install)
 
@@ -34,7 +34,10 @@ git submodule add https://github.com/makwira/makwira.git
 ```
 
 2. Map makwira to `ReplicatedStorage`.
-    - To sync makwira packages to your Rojo package, enable syncback and packages index store `Index` to `ReplicatedStorage`, map server packages store `Packages` to `ServerScriptService` and client-or-any packages store `Packages` to `ReplicatedStorage` in `default.project.json` (or your `project.json`)
+   - To sync makwira packages to your Rojo package:
+     1. Enable syncback in Rojo plugin (disconnect before enabling): `Settings` -> `UNSTABLE` `Two-Way Sync`.
+     2. Map packages index store `Index` to `ReplicatedStorage`, map server packages store `Packages` to `ServerScriptService` and client-or-any packages store `Packages` to `ReplicatedStorage` in `default.project.json` (or your `project.json`).
+     3. After packages sync you can disable syncback (see first step), but you need to enable syncback every time when you want to sync packages.
 
 ```json
 {
@@ -72,12 +75,30 @@ You need to `require` makwira to interact with it.
 local makwira = require(game.ReplicatedStorage.Makwira)
 ```
 
-To install package use `makwira.Install`:
+To install package use `makwira.Add`:
 
 ```lua
-makwira.Install("github@my/pkg", "^2.4.2") -- install from github
-makwira.Install(script.MyPkg) -- install local package
-makwira.Install("roblox@123456789") -- install from roblox
+makwira.Add("github@my/pkg", "^2.4.2") -- install from github
+makwira.Add(game.path.to.MyPkg) -- install local package
+makwira.Add("roblox@123456789") -- install from roblox
+```
+
+or manually add your package to `game.ReplicatedStorage.Lock` `ModuleScript`:
+
+```lua
+return {
+    <...>,
+    ["githubpackage"] = "github@my/pkg@^2.4.2", -- install from github
+    ["localpackage"] = game.path.to.MyPkg, -- install local package
+    ["packagefromroblox"] = "roblox@123456789", -- install from roblox
+    <...>
+}
+```
+
+and sync changes:
+
+```lua
+makwira.Sync()
 ```
 
 To use package just `require` your module from `game.ReplicatedStorage.Index`:

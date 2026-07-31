@@ -73,23 +73,7 @@ Makwira instances descriptors structure copies [Rojo instance description struct
 #### [Compatible with Rojo](/Docs/Rojo.md#instances-descriptor)
 
 ### Properties descriptors
-> Makwira doesn't support implicit value for non-native values.
-
-Properties descriptors contain non-native values.
-
-Follows [Rojo properties](https://rojo.space/docs/v7/properties/#property-type-support).
-
-Supported values types:
-- Rojo-compatible
-    - `BrickColor`, `Color3`, `Color3uint8`, `Axes`,
-    `BinaryString`, `Face`, `Font`, `NumberRange`,
-    `PhysicalProperties`, `Ray`, `Rect`, `UDim`,
-    `UDim2`, `Vector2`, `Vector3`, `Vector3int16`,
-    `Enum`, `CFrame`.
-- Native or native-like
-    - `Attributes`, `Bool`, `Content`, `Float32`,
-    `Float64`, `Int32`, `Int64`, `Tags`,
-    `String`, `ProtectedString`.
+> See [here](/Docs/Properties.md).
 
 ### Scripts source find
 Makwira fetches scripts source in Github repo (if package source is `Github`) or locally (if package source is `Local` or `Roblox`).

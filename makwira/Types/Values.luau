@@ -28,6 +28,7 @@ export type TNumberSequenceKeypoint = { time: number, value: number, envelope: n
 export type TNumberSequence = { TNumberSequenceKeypoint }
 export type TPathChild = string | { [string]: TPathChild }
 export type TPointer = TPathChild
+export type TProtectedString = string
 export type TUnsupportedType = any
 
 -- Native and non-native
@@ -51,6 +52,7 @@ export type TNonNative = (
 	| TColorSequence
 	| TNumberSequence
 	| TPointer
+	| TProtectedString
 	| TUnsupportedType
 )
 export type TNative = any
@@ -79,6 +81,7 @@ export type CFrame = { CFrame: TCFrame }
 export type ColorSequence = { ColorSequence: TColorSequence }
 export type NumberSequence = { NumberSequence: TNumberSequence }
 export type Pointer = { Pointer: TPointer }
+export type ProtectedString = { ProtectedString: TProtectedString }
 export type UnsupportedType = { [string]: TUnsupportedType }
 
 -- Native and non-native
@@ -102,6 +105,7 @@ export type NonNative = (
 	| ColorSequence
 	| NumberSequence
 	| Pointer
+	| ProtectedString
 	| UnsupportedType
 )
 export type Native = TNative

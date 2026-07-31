@@ -1,6 +1,11 @@
 ## Changelog
 
 ### [Unreleased]
+#### v0.1.0-dev.3
+- Changed:
+    - `Install` -> `Add`, `Uninstall` -> `Remove`.
+- Added:
+    - lock file (like `wally.toml`).
 #### v0.1.0-dev.2
 - Replaced:
     - `init.luau` with `$entry` field.

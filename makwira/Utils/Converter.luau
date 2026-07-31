@@ -227,4 +227,14 @@ function Converter.AsNative(Input : any): ("Native" | string, Values.Native | Va
     else return "Native", Input end
 end
 
+function Converter.GetSafePath(Inst: Instance): string
+    local Path = {}
+    local Current: Instance? = Inst
+    while Current and Current ~= game do
+        table.insert(Path, 1, `["{Current.Name}"]`)
+        Current = Current.Parent
+    end
+    return "game" .. table.concat(Path, "")
+end
+
 return Converter
